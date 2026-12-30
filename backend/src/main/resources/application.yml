@@ -1,0 +1,114 @@
+# 出廠放行單電子化作業系統  設定檔
+# 所有機密與環境差異都由環境變數帶入（見專案根目錄 .env.example），這裡不放任何密碼。
+spring:
+  application:
+    name: gatepass
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/gatepass}
+    username: ${DB_USER:gatepass}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 5000
+  flyway:
+    locations: classpath:db/migration
+  session:
+    timeout: ${SESSION_TIMEOUT:30m}
+    jdbc:
+      initialize-schema: never
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 32MB
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${SMTP_AUTH:true}
+      "[mail.smtp.starttls.enable]": ${SMTP_STARTTLS:true}
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
+
+server:
+  port: ${PORT:8080}
+  # 部署在反向代理（Caddy、Nginx、雲端負載平衡）後面時設為 framework，才會採用代理帶來的來源 IP 與 HTTPS 資訊；
+  # 直接對外服務時保持 none，避免用戶端偽造 X-Forwarded-* 標頭
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,application/javascript,application/json,image/svg+xml
+  servlet:
+    session:
+      cookie:
+        name: GATEPASS_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:true}
+  error:
+    include-message: never
+    include-stacktrace: never
+    whitelabel:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    mail:
+      enabled: false
+
+logging:
+  level:
+    root: INFO
+    tw.gatepass: ${LOG_LEVEL:INFO}
+
+app:
+  timezone: ${APP_TIMEZONE:Asia/Taipei}
+  # 第一次啟動時指定的系統管理員工號（逗號分隔）；之後在「授權管理」畫面維護
+  bootstrap-admins: ${BOOTSTRAP_ADMINS:}
+  # true = 建立示範組織與帳號（驗收、教育訓練用）；正式環境請設為 false
+  demo-data: ${DEMO_DATA:false}
+  audit:
+    # 稽核日誌 HMAC 金鑰（必填）。產生方式：openssl rand -hex 32
+    hmac-key: ${AUDIT_HMAC_KEY:}
+  erp:
+    # builtin = 使用內建員工目錄；http = 透過 Web API 向企業 ERP 驗證（FR-12）
+    mode: ${ERP_MODE:builtin}
+    base-url: ${ERP_BASE_URL:}
+    api-key: ${ERP_API_KEY:}
+    connect-timeout: 3s
+    read-timeout: 8s
+    # 是否把內建員工目錄以 ERP Web API 的形式開放（/erp-sim/api/v1），供介接測試
+    simulator-api-enabled: ${ERP_SIMULATOR_API:false}
+    simulator-api-key: ${ERP_SIMULATOR_API_KEY:}
+  directory:
+    # 登入錯誤「超過」幾次即鎖定（FR-12：超過三次鎖定四小時）
+    max-failures: ${LOGIN_MAX_FAILURES:3}
+    lock-duration: ${LOGIN_LOCK_DURATION:4h}
+    # 內建目錄建立帳號時的初始密碼（僅在目錄為空、需要建立帳號時使用）
+    initial-password: ${DIRECTORY_INITIAL_PASSWORD:}
+  login:
+    # 同一來源 IP 在時間窗內的登入嘗試上限，防止暴力嘗試
+    ip-max-attempts: ${LOGIN_IP_MAX_ATTEMPTS:30}
+    ip-window: 10m
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:gatepass@localhost}
+    # 信件內連結使用的系統網址
+    base-url: ${APP_BASE_URL:http://localhost:8080}
+  jobs:
+    enabled: ${JOBS_ENABLED:true}
+    # 每週逾期彙整寄送時間（FR-08），預設每週一 08:00
+    weekly-digest-cron: ${WEEKLY_DIGEST_CRON:0 0 8 * * MON}
+    erp-sync-cron: ${ERP_SYNC_CRON:0 0 2 * * *}
+    audit-verify-cron: ${AUDIT_VERIFY_CRON:0 30 2 * * *}

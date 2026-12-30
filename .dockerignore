@@ -1,0 +1,10 @@
+.git
+.env
+**/node_modules
+**/dist
+**/target
+backup
+docs
+e2e
+database
+*.log

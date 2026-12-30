@@ -1,0 +1,14 @@
+.env
+target/
+node_modules/
+dist/
+backup/
+*.log
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
+e2e/screenshots/
+__MACOSX/
+*.env
+!.env.example

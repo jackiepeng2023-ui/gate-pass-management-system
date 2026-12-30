@@ -1,0 +1,87 @@
+# 出廠放行單電子化作業系統：單機部署（資料庫＋應用程式＋HTTPS 反向代理）
+#
+#   cp .env.example .env      # 填入密碼與金鑰
+#   docker compose up -d --build
+#   開啟 https://<SITE_ADDRESS>
+#
+# 載入示範資料庫（六週的歷史單據）：第一次啟動時改用
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gatepass
+      POSTGRES_USER: gatepass
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?請在 .env 設定 DB_PASSWORD}
+      TZ: Asia/Taipei
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gatepass -d gatepass"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # 資料庫不對外開放，只有應用程式連得到
+
+  app:
+    build: .
+    image: gatepass:1.0.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/gatepass
+      DB_USER: gatepass
+      DB_PASSWORD: ${DB_PASSWORD}
+      AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:?請在 .env 設定 AUDIT_HMAC_KEY}
+      APP_BASE_URL: https://${SITE_ADDRESS:-localhost}
+      FORWARD_HEADERS: framework
+      COOKIE_SECURE: "true"
+      DEMO_DATA: ${DEMO_DATA:-false}
+      BOOTSTRAP_ADMINS: ${BOOTSTRAP_ADMINS:-}
+      DIRECTORY_INITIAL_PASSWORD: ${DIRECTORY_INITIAL_PASSWORD:-}
+      ERP_MODE: ${ERP_MODE:-builtin}
+      ERP_BASE_URL: ${ERP_BASE_URL:-}
+      ERP_API_KEY: ${ERP_API_KEY:-}
+      ERP_SIMULATOR_API: ${ERP_SIMULATOR_API:-false}
+      ERP_SIMULATOR_API_KEY: ${ERP_SIMULATOR_API_KEY:-}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_FROM: ${MAIL_FROM:-gatepass@localhost}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-30m}
+    healthcheck:
+      # 映像檔不一定有 curl，直接用 bash 連線讀取健康檢查端點
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

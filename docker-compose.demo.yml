@@ -1,0 +1,12 @@
+# 示範資料：資料庫第一次建立時載入 database/gatepass_demo.sql（約六週的歷史單據）。
+# 只在資料庫是空的（第一次啟動）時生效；已有資料時不會覆蓋。
+#
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+#
+# .env 需使用範例檔裡的示範值：DEMO_DATA=true、示範用的 AUDIT_HMAC_KEY 與 DIRECTORY_INITIAL_PASSWORD，
+# 稽核日誌的「驗證完整性」才會通過、示範帳號才能登入。
+
+services:
+  db:
+    volumes:
+      - ./database/gatepass_demo.sql:/docker-entrypoint-initdb.d/10-gatepass-demo.sql:ro

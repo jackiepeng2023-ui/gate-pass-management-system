@@ -1,0 +1,27 @@
+# HTTPS 反向代理。
+#
+# SITE_ADDRESS 的三種用法：
+#   1. localhost 或內部主機名稱（例如 gatepass.corp.local）：Caddy 以內建憑證機構簽發憑證，
+#      用戶端需信任該根憑證，或改用第 3 種方式掛上公司憑證。
+#   2. 對外的正式網域（例如 gatepass.example.com，80／443 可由網際網路連入）：自動向 Let's Encrypt 申請並續期。
+#   3. 使用公司既有憑證：把下面 tls 那一行的註解拿掉，並在 docker-compose.yml 的 proxy 服務掛載憑證目錄。
+
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+	# tls /certs/fullchain.pem /certs/privkey.pem
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	reverse_proxy app:8080 {
+		health_uri /actuator/health/readiness
+		health_interval 15s
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

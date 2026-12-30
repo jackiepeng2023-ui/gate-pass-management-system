@@ -1,0 +1,55 @@
+# 持續整合：每次推送都重新建置前端與後端，並在真實的 PostgreSQL 上執行全部自動化測試。
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: gatepass_test
+          POSTGRES_USER: gatepass
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gatepass -d gatepass_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DB_URL: jdbc:postgresql://localhost:5432/gatepass_test
+      TEST_DB_USER: gatepass
+      TEST_DB_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 建置前端（型別檢查＋打包）
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: 後端測試與打包（整合測試使用上面的 PostgreSQL）
+        working-directory: backend
+        run: mvn -B verify
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gatepass-jar
+          path: backend/target/gatepass.jar

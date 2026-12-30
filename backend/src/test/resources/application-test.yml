@@ -1,0 +1,41 @@
+# 整合測試設定：使用獨立的測試資料庫，每次執行前清空重建。
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://127.0.0.1:5433/gatepass_test}
+    username: ${TEST_DB_USER:gatepass}
+    password: ${TEST_DB_PASSWORD:gatepass_dev_pw}
+  mail:
+    host: localhost
+    port: 3025
+    username: ""
+    password: ""
+    properties:
+      "[mail.smtp.auth]": false
+      "[mail.smtp.starttls.enable]": false
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+app:
+  demo-data: true
+  audit:
+    hmac-key: test-audit-hmac-key-0123456789abcdef0123456789abcdef
+  erp:
+    mode: builtin
+    simulator-api-enabled: true
+    simulator-api-key: test-simulator-api-key-0123456789
+  directory:
+    initial-password: Test2026pass
+  login:
+    ip-max-attempts: 100000
+  mail:
+    enabled: true
+    from: gatepass@test.example
+    base-url: http://localhost
+  jobs:
+    enabled: false
+logging:
+  level:
+    root: WARN
+    tw.gatepass: INFO
